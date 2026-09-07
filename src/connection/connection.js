@@ -671,8 +671,12 @@ class Connection extends EventEmitter {
             data = {
                 batteryMilliVolts: rawBufferReader.readUInt16LE(),
                 uptimeSecs: rawBufferReader.readUInt32LE(),
-                errors: rawBufferReader.readUInt16LE(),
-                queueLen: rawBufferReader.readUInt8(),
+                // `errors` sits between uptime and queue_len on the wire. It used to
+                // be skipped, which made queueLen read the low byte of errors.
+                // Guarded so a short payload from an older device degrades to null
+                // instead of throwing a RangeError out of BufferReader.
+                errors: rawBufferReader.getRemainingBytesCount() >= 2 ? rawBufferReader.readUInt16LE() : null,
+                queueLen: rawBufferReader.getRemainingBytesCount() >= 1 ? rawBufferReader.readUInt8() : null,
             };
         } else if(type === Constants.StatsTypes.Radio){
             data = {
